@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WRECKYARD — Physics Sandbox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #1b2430; color: #eef2f6; font-family: "Trebuchet MS", Verdana, sans-serif; }
+  #app { width: 1280px; margin: 0 auto; padding: 10px 12px 14px; }
+  header { display: flex; align-items: baseline; gap: 14px; padding: 2px 4px 8px; }
+  header h1 { font-size: 30px; letter-spacing: 2px; color: #ffd34d; text-shadow: 0 3px 0 #7a4a00, 0 6px 14px rgba(0,0,0,.5); }
+  header h1 span { color: #ff8a3d; }
+  header p { font-size: 13px; color: #9fb4c8; }
+  #stars { margin-left: auto; font-size: 22px; letter-spacing: 4px; color: #ffd34d; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  #toolbar { display: flex; gap: 6px; padding: 8px; background: #2a3646; border: 2px solid #46586c; border-radius: 10px; flex-wrap: wrap; align-items: center; }
+  .tool { cursor: pointer; border: 2px solid #54687e; background: #3a4a5e; color: #eef2f6; border-radius: 8px;
+    padding: 7px 10px; font-size: 13px; font-weight: bold; line-height: 1.15; text-align: center; min-width: 74px; }
+  .tool small { display: block; font-weight: normal; font-size: 10px; color: #b9c9d8; }
+  .tool:hover { background: #4a5f78; }
+  .tool.active { background: #ffd34d; color: #241a00; border-color: #fff0b3; }
+  .tool.active small { color: #5c4a00; }
+  .tool.fire { background: #c0392b; border-color: #ff8a7a; }
+  .tool.fire:hover { background: #d94b3a; }
+  .sep { width: 2px; align-self: stretch; background: #46586c; margin: 2px 4px; }
+  #wrap { position: relative; margin-top: 10px; border: 3px solid #46586c; border-radius: 10px; overflow: hidden; background: #87bfe8; }
+  canvas { display: block; width: 1280px; height: 720px; }
+  #goals { position: absolute; top: 10px; right: 10px; width: 268px; background: rgba(20, 30, 42, .88);
+    border: 2px solid #ffd34d; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  #goals h2 { font-size: 14px; color: #ffd34d; letter-spacing: 1px; margin-bottom: 6px; }
+  #goals li { list-style: none; margin: 5px 0; color: #dfe9f2; line-height: 1.35; }
+  #goals li.done { color: #8fe388; text-decoration: line-through; }
+  #goals li b { color: #ffd34d; }
+  #banner { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); display: none;
+    background: rgba(20, 30, 42, .92); border: 3px solid #ffd34d; border-radius: 14px; padding: 22px 34px;
+    text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+  #banner h2 { color: #ffd34d; font-size: 34px; letter-spacing: 2px; }
+  #banner p { margin-top: 8px; font-size: 15px; color: #dfe9f2; }
+  #hud { display: flex; gap: 18px; padding: 8px 6px 0; font-size: 13px; color: #b9c9d8; align-items: center; flex-wrap: wrap; }
+  #hud b { color: #ffd34d; }
+  #hud .btn { cursor: pointer; border: 2px solid #54687e; background: #3a4a5e; color: #eef2f6; border-radius: 7px; padding: 4px 12px; font-size: 13px; font-weight: bold; }
+  #hud .btn:hover { background: #4a5f78; }
+  #tip { color: #8fa6bb; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>WRECK<span>YARD</span></h1>
+    <p>build it &middot; break it &middot; rebuild it better &mdash; a physics sandbox</p>
+    <div id="stars" title="Challenge stars">&#9734;&#9734;&#9734;</div>
+  </header>
+
+  <div id="toolbar">
+    <button class="tool active" data-tool="beam-wood">Wood Beam<small>drag 2 points &middot; 1</small></button>
+    <button class="tool" data-tool="beam-steel">Steel Beam<small>strong &middot; 2</small></button>
+    <button class="tool" data-tool="rope">Rope<small>drag 2 points &middot; 3</small></button>
+    <button class="tool" data-tool="ball">Iron Ball<small>click to drop &middot; 4</small></button>
+    <button class="tool" data-tool="wheel">Wheel<small>click to place &middot; 5</small></button>
+    <button class="tool" data-tool="crate">Crate<small>click to stack &middot; 6</small></button>
+    <button class="tool" data-tool="balloon">Balloon<small>lifts things &middot; 7</small></button>
+    <button class="tool" data-tool="tnt">TNT Crate<small>click to boom &middot; 8</small></button>
+    <div class="sep"></div>
+    <button class="tool" data-tool="grab">Grab / Drag<small>move parts &middot; 9</small></button>
+    <button class="tool" data-tool="erase">Erase<small>click a part &middot; 0</small></button>
+    <div class="sep"></div>
+    <button class="tool fire" id="fireBtn">FIRE CANNON<small>or press F</small></button>
+  </div>
+
+  <div id="wrap">
+    <canvas id="game" width="1280" height="720"></canvas>
+    <div id="goals">
+      <h2>&#9733; YARD CHALLENGES</h2>
+      <ul>
+        <li id="goal-bridge"><b>1. Bridge the Gap</b> &mdash; span the river, then roll a ball across it.</li>
+        <li id="goal-tower"><b>2. Topple the Tower</b> &mdash; knock the red-flag tower flat.</li>
+        <li id="goal-star"><b>3. Reach the Star</b> &mdash; touch the gold star with any part.</li>
+      </ul>
+    </div>
+    <div id="banner"><h2 id="bannerTitle"></h2><p id="bannerText"></p></div>
+  </div>
+
+  <div id="hud">
+    <span>Parts: <b id="statParts">0</b></span>
+    <span>Broken joints: <b id="statBroken">0</b></span>
+    <span>Score: <b id="statScore">0</b></span>
+    <button class="btn" id="pauseBtn">Pause (Space)</button>
+    <button class="btn" id="gravBtn">Gravity: ON (G)</button>
+    <button class="btn" id="resetBtn">Reset Yard (R)</button>
+    <button class="btn" id="clearBtn">Clear Builds (C)</button>
+    <span id="tip">Drag to place beams &middot; scroll to aim the cannon &middot; F to fire &middot; Space to pause &middot; Shift-drag snaps beams to 15&deg;.</span>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
